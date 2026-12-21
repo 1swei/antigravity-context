@@ -122,11 +122,18 @@ module.exports = function createAgPulseTheme() {
       const rootStyle=typeof getComputedStyle==='function'&&rootEl?getComputedStyle(rootEl):null;
       const bodyStyle=typeof getComputedStyle==='function'&&bodyEl?getComputedStyle(bodyEl):null;
       const parseRgba=(color,backdrop)=>{
-        const m=String(color||'').trim().match(/^rgba?\(\s*([0-9.]+)[,\s]+([0-9.]+)[,\s]+([0-9.]+)(?:\s*[,/]\s*([0-9.]+%?))?\s*\)$/i);
+        const raw=String(color||'').trim(),base=backdrop||[255,255,255];
+        const hex=raw.match(/^#([0-9a-f]{4}|[0-9a-f]{8})$/i);
+        if(hex){
+          const h=hex[1].length===4?Array.from(hex[1],c=>c+c).join(''):hex[1];
+          const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16),a=parseInt(h.slice(6,8),16)/255;
+          if(a<=0)return null;
+          return [Math.round(base[0]*(1-a)+r*a),Math.round(base[1]*(1-a)+g*a),Math.round(base[2]*(1-a)+b*a)];
+        }
+        const m=raw.match(/^rgba?\(\s*([0-9.]+)[,\s]+([0-9.]+)[,\s]+([0-9.]+)(?:\s*[,/]\s*([0-9.]+%?))?\s*\)$/i);
         if(!m)return null;
         const r=Number(m[1]),g=Number(m[2]),b=Number(m[3]),a=m[4]===undefined?1:m[4].endsWith('%')?Number(m[4].slice(0,-1))/100:Number(m[4]);
         if(!Number.isFinite(r)||!Number.isFinite(g)||!Number.isFinite(b)||!Number.isFinite(a)||a<=0)return null;
-        const base=backdrop||[255,255,255];
         return [Math.round(base[0]*(1-a)+r*a),Math.round(base[1]*(1-a)+g*a),Math.round(base[2]*(1-a)+b*a)];
       };
       const hostVar=(names,backdrop)=>{
@@ -162,8 +169,14 @@ module.exports = function createAgPulseTheme() {
       const primary=hostColor(['--primary','--color-primary'])||rgb(hostTheme[theme]?.primary);
       if(primary){values.accent=colorCss(primary);values.ring=colorCss(primary);}
       if(primary||values.card)values.emphasis=readableColor(primary||rgb(palettes[theme].emphasis),surfaces);
-      // Severity text must also remain readable on custom surfaces.
-      if(values.card)for(const key of ['success','warning','danger'])values[key]=readableColor(rgb(palettes[theme][key]),surfaces);
+      // Severity text follows custom theme tokens when present while staying readable.
+      if(values.card){
+        const statusTokens={success:['--success'],warning:['--warning'],danger:['--error','--destructive']};
+        for(const key of ['success','warning','danger']){
+          const seed=hostColor(statusTokens[key])||rgb(palettes[theme][key]);
+          values[key]=readableColor(seed,surfaces);
+        }
+      }
       for(const key of Object.keys(palettes[theme])){
         const property='--pulse-'+key,value=values[key];
         if(value){if(target.style.getPropertyValue(property)!==value)target.style.setProperty(property,value);}
@@ -186,7 +199,7 @@ module.exports = function createAgPulseTheme() {
       return theme;
     }
     const observer=new MutationObserver(update);
-    const attributes=['class','style','data-theme','data-color-mode','data-theme-mode','data-vscode-theme-kind','data-agy-font','data-newux-theme'];
+    const attributes=['class','style','data-theme','data-color-mode','data-theme-mode','data-vscode-theme-kind','data-agy-font','data-agy-theme','data-newux-theme'];
     const elements=new Set([document.documentElement,document.body]);
     if (embedded) for(let element=target.parentElement;element;element=element.parentElement) elements.add(element);
     for(const element of elements) if(element) observer.observe(element,{attributes:true,attributeFilter:attributes});
