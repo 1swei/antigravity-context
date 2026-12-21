@@ -3,8 +3,17 @@
 **简体中文** · [English](CHANGELOG.en.md)
 
 - **插件标识**：`antigravity-context`（展示名：`Antigravity Context`）
-- **当前版本**：`1.0.12`（基于原 `antigrative-dashboard` / `antigravity-pulse` `0.8.20` 开源分支二次开发）
-- **更新时间**：`2026-11-21`
+- **当前版本**：`1.0.13`（基于原 `antigrative-dashboard` / `antigravity-pulse` `0.8.20` 开源分支二次开发）
+- **更新时间**：`2026-12-21`
+
+---
+
+## v1.0.13（`2026-12-21`）
+
+- **完善自定义深/浅色主题同步**：
+  - [compat/theme.cjs](compat/theme.cjs) 的 `parseRgba` 新增 `#rgba` / `#rrggbbaa` 透明色合成解析，不再将自定义主题的半透明边框（如 `#a9bee080`、`#32243f88`）丢弃为默认中性灰；
+  - `success` / `warning` / `danger` 状态色优先读取宿主自定义主题令牌（`--success` / `--warning` / `--error` / `--destructive`），并保留对比度 `≥ 4.5:1` 自动兜底；
+  - `MutationObserver` 新增监听 `data-agy-theme`，切换自定义主题时即时同步。
 
 ---
 

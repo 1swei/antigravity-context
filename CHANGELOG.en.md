@@ -3,8 +3,17 @@
 [简体中文](CHANGELOG.md) · **English**
 
 - **Plugin ID**: `antigravity-context` (Display name: `Antigravity Context`)
-- **Current Version**: `1.0.12` (forked from the open-source `antigrative-dashboard` / `antigravity-pulse` `0.8.20` baseline)
-- **Updated**: `2026-11-21`
+- **Current Version**: `1.0.13` (forked from the open-source `antigrative-dashboard` / `antigravity-pulse` `0.8.20` baseline)
+- **Updated**: `2026-12-21`
+
+---
+
+## v1.0.13 (`2026-12-21`)
+
+- **Improve Custom Dark/Light Theme Synchronization**:
+  - Added `#rgba` / `#rrggbbaa` alpha-hex compositing in `parseRgba` inside [compat/theme.cjs](compat/theme.cjs) so translucent custom theme borders (e.g. `#a9bee080`, `#32243f88`) render accurately instead of falling back to neutral gray;
+  - Updated `success`, `warning`, and `danger` tokens to read host custom theme CSS variables (`--success`, `--warning`, `--error`, `--destructive`) while maintaining `>= 4.5:1` contrast readability guards;
+  - Added `data-agy-theme` to the `MutationObserver` attribute filter for instant custom-theme switching.
 
 ---
 
