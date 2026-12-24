@@ -3,8 +3,17 @@
 [简体中文](CHANGELOG.md) · **English**
 
 - **Plugin ID**: `antigravity-context` (Display name: `Antigravity Context`)
-- **Current Version**: `1.0.13` (forked from the open-source `antigrative-dashboard` / `antigravity-pulse` `0.8.20` baseline)
-- **Updated**: `2026-12-21`
+- **Current Version**: `1.0.14` (forked from the open-source `antigrative-dashboard` / `antigravity-pulse` `0.8.20` baseline)
+- **Updated**: `2026-12-24`
+
+---
+
+## v1.0.14 (`2026-12-24`)
+
+- **Follow Native Antigravity Language Switching**:
+  - Removed the standalone `#locale` button and `mountLanguagePicker` menu from the usage modal header in [compat/usage-ui.cjs](compat/usage-ui.cjs);
+  - Removed `localStorage('ag-pulse-language')` and `preferences.language` overrides in [compat/inline-widget.cjs](compat/inline-widget.cjs) (preserving `usageGuideDismissed`) and switched to live `MutationObserver` tracking of `document.documentElement.lang` (`en` / `zh-CN` / `zh-TW`, falling back to `en`) so both the inline strip and open usage modal update immediately when Antigravity changes language;
+  - Added Simplified/Traditional Chinese fallback selectors for `Message input` and `Select Model` aria labels.
 
 ---
 

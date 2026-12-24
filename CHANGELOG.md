@@ -3,8 +3,17 @@
 **简体中文** · [English](CHANGELOG.en.md)
 
 - **插件标识**：`antigravity-context`（展示名：`Antigravity Context`）
-- **当前版本**：`1.0.13`（基于原 `antigrative-dashboard` / `antigravity-pulse` `0.8.20` 开源分支二次开发）
-- **更新时间**：`2026-12-21`
+- **当前版本**：`1.0.14`（基于原 `antigrative-dashboard` / `antigravity-pulse` `0.8.20` 开源分支二次开发）
+- **更新时间**：`2026-12-24`
+
+---
+
+## v1.0.14（`2026-12-24`）
+
+- **跟随 Antigravity 原生语言切换**：
+  - [compat/usage-ui.cjs](compat/usage-ui.cjs) 移除用量弹窗右上角的 `#locale` 语言切换按钮与 `mountLanguagePicker` 弹窗逻辑，界面更简洁；
+  - [compat/inline-widget.cjs](compat/inline-widget.cjs) 移除对 `localStorage('ag-pulse-language')` 与 `preferences.language` 的独立语言覆盖（保留 `usageGuideDismissed` 偏好），改为优先读取并通过 `MutationObserver` 实时监听 `document.documentElement.lang`（支持 `en` / `zh-CN` / `zh-TW`，其余语种回退 `en`），宿主切换语言时统计条与用量弹窗即时同步；
+  - 补充中文宿主 `Message input` / `Select Model` 无障碍标签兜底选择器（`消息输入框` / `訊息輸入框`、`选择模型` / `選取模型`），确保中文界面下定位稳健。
 
 ---
 

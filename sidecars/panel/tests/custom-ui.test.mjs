@@ -199,6 +199,8 @@ test('usage modal stylesheet avoids hardcoded Microsoft YaHei and sidecar disabl
   const sidecarManifest = JSON.parse(readFileSync(join(ROOT, 'sidecars', 'panel', 'sidecar.json'), 'utf8'));
   assert.ok(usageSrc.includes('var(--pulse-font,'));
   assert.ok(!usageSrc.includes('Microsoft YaHei'));
+  assert.ok(!usageSrc.includes('id="locale"'));
+  assert.ok(!usageSrc.includes('mountLanguagePicker'));
   assert.equal(sidecarManifest.has_web_ui, false);
   assert.equal(sidecarManifest.ui_config, undefined);
 });
@@ -345,6 +347,7 @@ test('inline-widget executes mount + render for empty new session (0/0%) and act
   };
   const bodyEl = makeNode('body', null);
   const rootEl = makeNode('html', null);
+  rootEl.lang = 'zh-CN';
   const doc = {
     documentElement: rootEl,
     body: bodyEl,
@@ -1378,7 +1381,8 @@ test('usage-ui header update button shows red dot on available update and suppor
     });
     const usageData = { today: '2026-11-16', firstDate: '2026-11-16', timeZone: 'Asia/Shanghai', requests: 1, models: [], days: [] };
     dash.open(usageData, null, { state: 'current', currentVersion: '1.0.0', latestVersion: '1.0.0' });
-    assert.equal(focusCalls.at(-1)?.className, 'page', 'opening dashboard should focus page container rather than #locale');
+    assert.equal(focusCalls.at(-1)?.className, 'page', 'opening dashboard should focus page container');
+    assert.equal(idMap.get('locale'), undefined, 'language picker button must be removed so plugin follows AGY locale');
     assert.equal(idMap.get('action-tip').hidden, true);
     assert.equal(idMap.get('version-tag').hidden, false);
     assert.equal(idMap.get('version-tag').textContent, 'v1.0.0');
@@ -1387,14 +1391,14 @@ test('usage-ui header update button shows red dot on available update and suppor
     dash.update(usageData, { state: 'current', currentVersion: '1.0.0', latestVersion: '1.0.0' });
     assert.equal(idMap.get('version-tag').hidden, false);
     assert.equal(idMap.get('version-tag').textContent, 'v1.0.0');
-    idMap.get('locale').dispatch('focus');
+    idMap.get('refresh').dispatch('focus');
     assert.equal(idMap.get('action-tip').hidden, true, 'programmatic focus without :focus-visible must not show tooltip');
-    const prevLocaleMatches = idMap.get('locale').matches;
-    idMap.get('locale').matches = sel => sel === ':focus-visible';
-    idMap.get('locale').dispatch('focus');
+    const prevRefreshMatches = idMap.get('refresh').matches;
+    idMap.get('refresh').matches = sel => sel === ':focus-visible';
+    idMap.get('refresh').dispatch('focus');
     assert.equal(idMap.get('action-tip').hidden, false);
-    idMap.get('locale').dispatch('blur');
-    idMap.get('locale').matches = prevLocaleMatches;
+    idMap.get('refresh').dispatch('blur');
+    idMap.get('refresh').matches = prevRefreshMatches;
     assert.equal(idMap.get('action-tip').hidden, true);
     assert.equal(idMap.get('update-dot').hidden, true);
     assert.equal(idMap.get('subtitle'), undefined);
@@ -1501,7 +1505,6 @@ test('usage-ui header update button shows red dot on available update and suppor
     assert.equal(idMap.get('action-tip').hidden, false);
     assert.equal(idMap.get('action-tip').textContent, '发现新版本 · 点击查看更新');
     assert.equal(idMap.get('update-btn').title, '');
-    assert.equal(idMap.get('locale').title, '');
     assert.equal(idMap.get('refresh').title, '');
     assert.equal(idMap.get('close').title, '');
     idMap.get('update-btn').dispatch('pointerleave');
@@ -1693,6 +1696,7 @@ test('inline-widget reopens usage modal after update reload and shows reload-suc
     cancelAnimationFrame: globalThis.cancelAnimationFrame,
   };
   const rootEl = makeNode('html'), bodyEl = makeNode('body'), row = makeNode('div'), branch = makeNode('div'), editor = makeNode('div');
+  rootEl.lang = 'zh-CN';
   row.append(branch);
   doc = {
     readyState: 'complete',
@@ -1867,6 +1871,210 @@ test('inline-widget reopens usage modal after update reload and shows reload-suc
     assert.equal(oldClose.tagName, 'BUTTON');
   } finally {
     globalThis.window?.__agPulseRetireModal?.();
+    globalThis.window?.__agPulseDispose?.();
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  }
+});
+
+test('inline-widget follows documentElement.lang live and ignores stale localStorage/preferences language', async () => {
+  const prev = {
+    window: globalThis.window,
+    document: globalThis.document,
+    localStorage: globalThis.localStorage,
+    sessionStorage: globalThis.sessionStorage,
+    matchMedia: globalThis.matchMedia,
+    getComputedStyle: globalThis.getComputedStyle,
+    MutationObserver: globalThis.MutationObserver,
+    ResizeObserver: globalThis.ResizeObserver,
+    CSS: globalThis.CSS,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+    cancelAnimationFrame: globalThis.cancelAnimationFrame,
+    innerWidth: globalThis.innerWidth,
+    innerHeight: globalThis.innerHeight,
+    location: globalThis.location,
+  };
+  const createdIds = new Map();
+  const makeNode = (tag = 'div', ownerDoc = null) => {
+    const attrs = new Map();
+    const styleMap = new Map();
+    const classes = new Set();
+    let _id = '';
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      nodeType: 1,
+      ownerDocument: ownerDoc,
+      get id() { return _id; },
+      set id(v) { _id = String(v || ''); if (_id) createdIds.set(_id, el); },
+      hidden: false,
+      disabled: false,
+      textContent: '',
+      innerHTML: '',
+      dataset: {},
+      children: [],
+      parentElement: null,
+      shadowRoot: null,
+      isConnected: true,
+      style: {
+        getPropertyValue: k => styleMap.get(k) ?? '',
+        setProperty: (k, v) => styleMap.set(k, String(v)),
+        removeProperty: k => styleMap.delete(k),
+      },
+      classList: {
+        add: (...names) => names.forEach(n => classes.add(n)),
+        remove: (...names) => names.forEach(n => classes.delete(n)),
+        contains: n => classes.has(n),
+        toggle: (n, force) => force === undefined ? (classes.has(n) ? (classes.delete(n), false) : (classes.add(n), true)) : (force ? classes.add(n) : classes.delete(n), Boolean(force)),
+      },
+      setAttribute(k, v) { attrs.set(k, String(v)); if (k === 'id') this.id = v; if (k === 'class') { classes.clear(); String(v).split(/\s+/).filter(Boolean).forEach(c => classes.add(c)); } },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      removeAttribute(k) { attrs.delete(k); },
+      append(...nodes) { for (const n of nodes) { if (n && typeof n === 'object') { n.parentElement = el; el.children.push(n); } } },
+      insertBefore(n) { el.append(n); return n; },
+      after() {},
+      remove() { el.isConnected = false; },
+      addEventListener() {},
+      removeEventListener() {},
+      matches: () => false,
+      closest: () => null,
+      getClientRects: () => [{ width: 100, height: 24 }],
+      getBoundingClientRect: () => ({ width: 100, height: 24, left: 0, right: 100, top: 0, bottom: 24 }),
+      querySelector: sel => el.querySelectorAll(sel)[0] ?? null,
+      querySelectorAll(sel) {
+        const parts = sel.split(',').map(s => s.trim());
+        const matches = (c, p) => {
+          if (p === '[data-i18n]') return Boolean(c.dataset?.i18n);
+          if (p === '[data-i18n-aria]') return Boolean(c.dataset?.i18nAria);
+          if (p === '[data-i18n-aria][title]') return Boolean(c.dataset?.i18nAria && c.hasAttribute('title'));
+          if (p === '.bar .chip') return c.classList?.contains('chip');
+          if (p === '[data-card]') return Boolean(c.dataset?.card);
+          const dm = p.match(/^\[data-card=["']?([^"'\]]+)["']?\]$/);
+          if (dm) return c.dataset?.card === dm[1];
+          if (p.startsWith('.')) return c.classList?.contains(p.slice(1));
+          return c.tagName === p.toUpperCase();
+        };
+        const out = [];
+        const walk = n => {
+          for (const c of n.children || []) {
+            if (parts.some(p => matches(c, p))) out.push(c);
+            walk(c);
+          }
+        };
+        walk(el);
+        return out;
+      },
+      attachShadow() {
+        const sr = makeNode('shadow', ownerDoc);
+        sr.getElementById = id => createdIds.get(id) ?? null;
+        el.shadowRoot = sr;
+        return sr;
+      },
+    };
+    return el;
+  };
+  const rootEl = makeNode('html', null);
+  rootEl.lang = 'en';
+  rootEl.setAttribute('lang', 'en');
+  const bodyEl = makeNode('body', null);
+  const doc = {
+    readyState: 'complete',
+    documentElement: rootEl,
+    body: bodyEl,
+    head: makeNode('head', null),
+    hidden: false,
+    defaultView: { innerWidth: 1000, innerHeight: 800, addEventListener() {}, removeEventListener() {} },
+    createElement: tag => tag === 'canvas' ? { width: 1, height: 1, getContext: () => makeCanvasContext() } : makeNode(tag, doc),
+    createTextNode: t => ({ textContent: t }),
+    querySelectorAll: () => [],
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  rootEl.ownerDocument = doc; bodyEl.ownerDocument = doc; doc.head.ownerDocument = doc;
+  const branch = makeNode('div', doc), row = makeNode('div', doc), editor = makeNode('div', doc);
+  row.append(branch);
+  const box = makeNode('div', doc); box.append(editor, row);
+  const observers = [];
+  const mm = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  globalThis.document = doc;
+  globalThis.localStorage = { getItem: () => 'zh-CN', setItem() {}, removeItem() {} };
+  globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  globalThis.matchMedia = mm;
+  globalThis.CSS = { supports: () => true };
+  globalThis.innerWidth = 1000; globalThis.innerHeight = 800;
+  globalThis.location = { pathname: '/c/11111111-1111-1111-1111-111111111111' };
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.MutationObserver = class {
+    constructor(cb) { this.cb = cb; this.opts = null; observers.push(this); }
+    observe(_t, opts) { this.opts = opts; }
+    disconnect() { this.disconnected = true; }
+  };
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+  globalThis.getComputedStyle = el => el === bodyEl
+    ? { fontFamily: '"Google Sans Flex", sans-serif', getPropertyValue: () => '' }
+    : { display: 'flex', flexDirection: 'row', position: 'static', visibility: 'visible', colorScheme: '', gap: '4', fontFamily: 'system-ui', getPropertyValue: () => '' };
+  globalThis.window = {
+    innerWidth: 1000, innerHeight: 800, matchMedia: mm,
+    addEventListener() {}, removeEventListener() {},
+    __agPulseI18nFactory: createI18n,
+    __agPulseThemeFactory: createTheme,
+    __agPulseUsageFactory: () => ({ update() {}, open() {}, syncGuideDismissed() {}, dispose() {}, get isOpen() { return false; } }),
+    __agPulseSurface: {
+      useSharedComposer: false, showEmpty: true,
+      findComposer: () => ({ editor, model: branch, row, branch, box, kind: 'main' }),
+      conversationId: () => '11111111-1111-1111-1111-111111111111',
+      nativeReserve: () => 0,
+      setMarkup(target, markup) {
+        target.innerHTML = markup;
+        target.children = [];
+        const stack = [target];
+        const voidTags = new Set(['path', 'circle', 'rect', 'line', 'br', 'hr', 'img', 'input', 'meta', 'link']);
+        for (const m of markup.matchAll(/<\/?([a-z0-9-]+)\b([^>]*)>/gi)) {
+          const full = m[0], tag = m[1].toLowerCase(), rawAttrs = m[2];
+          if (full.startsWith('</')) { if (stack.length > 1) stack.pop(); continue; }
+          const n = makeNode(tag, doc);
+          for (const am of rawAttrs.matchAll(/([a-z0-9-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/gi)) {
+            const k = am[1]; if (!k || k === '/') continue;
+            const v = am[2] ?? am[3] ?? am[4] ?? '';
+            n.setAttribute(k, v);
+            if (k === 'class') n.className = v;
+            else if (k.startsWith('data-')) n.dataset[k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = v;
+          }
+          stack[stack.length - 1].append(n);
+          if (!rawAttrs.trim().endsWith('/') && !voidTags.has(tag)) stack.push(n);
+        }
+      },
+    },
+    agPulseHost: {
+      getPreferences: async () => ({ language: 'zh-CN', revision: 1, usageGuideDismissed: true }),
+      setPreferences: async p => ({ ...p, revision: 2 }),
+      getMetrics: async () => ({ connection: 'live', preferences: { language: 'zh-CN', revision: 1, usageGuideDismissed: true }, speed: null, usage: { todayTokens: 10, monthTokens: 20, today: '2026-12-24', models: [], records: {} } }),
+      report() {},
+    },
+  };
+  try {
+    installInline();
+    await new Promise(r => setTimeout(r, 15));
+    const statusBar = row.children.find(c => c.id === 'ag-pulse-status-bar');
+    assert.equal(statusBar.getAttribute('lang'), 'en', 'must follow html[lang="en"], ignoring stale localStorage/preferences zh-CN');
+    assert.equal(createdIds.get('usage-open-label').textContent, 'View usage stats');
+    const langObs = observers.find(o => o.opts?.attributeFilter?.includes('lang'));
+    assert.ok(langObs, 'must observe lang attribute on documentElement');
+    rootEl.lang = 'zh-CN'; rootEl.setAttribute('lang', 'zh-CN');
+    langObs.cb();
+    assert.equal(statusBar.getAttribute('lang'), 'zh-CN');
+    assert.equal(createdIds.get('usage-open-label').textContent, '查看用量统计');
+    rootEl.lang = 'zh-TW'; rootEl.setAttribute('lang', 'zh-TW');
+    langObs.cb();
+    assert.equal(statusBar.getAttribute('lang'), 'zh-TW');
+    assert.equal(createdIds.get('usage-open-label').textContent, '檢視用量統計');
+    rootEl.lang = 'ja'; rootEl.setAttribute('lang', 'ja');
+    langObs.cb();
+    assert.equal(statusBar.getAttribute('lang'), 'en', 'unsupported AGY locale should fall back to English');
+  } finally {
     globalThis.window?.__agPulseDispose?.();
     for (const [k, v] of Object.entries(prev)) {
       if (v === undefined) delete globalThis[k];
